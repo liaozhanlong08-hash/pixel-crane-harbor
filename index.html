@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>像素海港吊机叠叠乐 · Pixel Crane</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <main class="cabinet">
+    <header class="cabinet-header">
+      <div class="title-block">
+        <span class="badge-pixel">PIXEL CRANE</span>
+        <h1>像素海港吊机叠叠乐</h1>
+      </div>
+      <div id="gamepad-status" class="gamepad-badge disconnected" title="支持 Xbox / PS / Switch / 八位堂等标准手柄">
+        <span class="dot"></span>
+        <span class="label">未连接手柄 (可用键盘)</span>
+      </div>
+    </header>
+
+    <div class="screen-frame">
+      <canvas id="gameCanvas" width="360" height="540" tabindex="0"></canvas>
+    </div>
+
+    <footer class="controls-bar">
+      <div class="control-group">
+        <span class="key-pill">手柄</span>
+        <span><b>A / RT</b> 松钩</span>
+        <span><b>摇杆/十字键</b> 微调</span>
+        <span><b>Start</b> 暂停</span>
+        <span><b>Y</b> 静音</span>
+      </div>
+      <div class="control-group">
+        <span class="key-pill">键盘</span>
+        <span><b>Space / 点击</b> 松钩</span>
+        <span><b>← →</b> 微调</span>
+        <span><b>P</b> 暂停</span>
+        <span><b>M</b> 静音</span>
+      </div>
+    </footer>
+  </main>
+
+  <script type="module" src="./src/game.js"></script>
+</body>
+</html>

@@ -1,0 +1,180 @@
+:root {
+  --bg-deep: #0b1120;
+  --bg-panel: #131c31;
+  --border-pixel: #2a3a5c;
+  --accent-gold: #fbbf24;
+  --accent-cyan: #38bdf8;
+  --accent-green: #4ade80;
+  --text-main: #f1f5f9;
+  --text-muted: #94a3b8;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(circle at 50% 25%, #1e293b 0%, var(--bg-deep) 75%);
+  color: var(--text-main);
+  font-family: 'Courier New', 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cabinet {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  max-height: 100vh;
+  width: 100%;
+  max-width: 520px;
+}
+
+.cabinet-header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--bg-panel);
+  border: 2px solid var(--border-pixel);
+  box-shadow: 0 4px 0 #070b14;
+}
+
+.title-block {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.badge-pixel {
+  background: var(--accent-gold);
+  color: #111827;
+  font-size: 10px;
+  font-weight: 900;
+  padding: 2px 6px;
+  letter-spacing: 0.5px;
+  flex-shrink: 0;
+}
+
+.cabinet-header h1 {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gamepad-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  padding: 3px 8px;
+  border: 1px solid var(--border-pixel);
+  background: #0f172a;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  transition: border-color 0.2s, color 0.2s;
+}
+
+.gamepad-badge .dot {
+  width: 7px;
+  height: 7px;
+  background: #64748b;
+  display: inline-block;
+}
+
+.gamepad-badge.connected {
+  border-color: var(--accent-green);
+  color: var(--accent-green);
+}
+
+.gamepad-badge.connected .dot {
+  background: var(--accent-green);
+  box-shadow: 0 0 6px var(--accent-green);
+}
+
+.screen-frame {
+  position: relative;
+  padding: 8px;
+  background: #090e1a;
+  border: 3px solid var(--border-pixel);
+  box-shadow:
+    0 8px 0 #050811,
+    0 16px 40px rgba(0, 0, 0, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#gameCanvas {
+  display: block;
+  width: min(88vw, 360px);
+  height: auto;
+  aspect-ratio: 360 / 540;
+  max-height: calc(100vh - 150px);
+  width: auto;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  outline: none;
+  cursor: pointer;
+}
+
+.controls-bar {
+  width: 100%;
+  background: var(--bg-panel);
+  border: 2px solid var(--border-pixel);
+  padding: 7px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--text-muted);
+  box-shadow: 0 4px 0 #070b14;
+}
+
+.control-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.control-group b {
+  color: var(--text-main);
+}
+
+.key-pill {
+  background: #1e293b;
+  color: var(--accent-cyan);
+  border: 1px solid #334155;
+  padding: 1px 5px;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+@media (max-height: 680px) {
+  .cabinet {
+    gap: 6px;
+    padding: 6px;
+  }
+  .controls-bar {
+    font-size: 10px;
+    padding: 5px 8px;
+  }
+}
