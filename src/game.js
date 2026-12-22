@@ -13,15 +13,15 @@ import {
   getBiomeInfo,
 } from './sprites.js';
 
-const W = 360;
-const H = 540;
-const BOX_H = 26;
-const INIT_W = 132;
-const ZEN_MIN_W = 72;
-const ARCADE_MIN_W = 24;
-const BASE_Y = 460;
-const CRANE_TOP_Y = 58;
-const HOOK_Y = 104;
+const W = 540;
+const H = 810;
+const BOX_H = 38;
+const INIT_W = 192;
+const CHILL_MIN_W = 112;
+const CHALLENGE_MIN_W = 36;
+const BASE_Y = 690;
+const CRANE_TOP_Y = 86;
+const HOOK_Y = 152;
 
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
@@ -105,7 +105,6 @@ window.addEventListener('keyup', (e) => {
   if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
 });
 
-// Convert pointer event to logical 360x540 coordinates
 function getCanvasPos(e) {
   const rect = canvas.getBoundingClientRect();
   return {
@@ -121,9 +120,9 @@ function hitRect(px, py, rx, ry, rw, rh) {
 canvas.addEventListener('pointermove', (e) => {
   const pos = getCanvasPos(e);
   if (state.screen === 'TITLE') {
-    if (hitRect(pos.x, pos.y, 46, 158, W - 92, 46)) {
+    if (hitRect(pos.x, pos.y, 68, 240, W - 136, 70)) {
       state.selectedModeIdx = 0;
-    } else if (hitRect(pos.x, pos.y, 46, 216, W - 92, 46)) {
+    } else if (hitRect(pos.x, pos.y, 68, 326, W - 136, 70)) {
       state.selectedModeIdx = 1;
     }
   }
@@ -134,16 +133,16 @@ canvas.addEventListener('pointerdown', (e) => {
   const pos = getCanvasPos(e);
 
   if (state.screen === 'TITLE') {
-    if (hitRect(pos.x, pos.y, 46, 158, W - 92, 46)) {
+    if (hitRect(pos.x, pos.y, 68, 240, W - 136, 70)) {
       state.selectedModeIdx = 0;
       sound.playMenuSelect();
-      startGame('ZEN');
+      startGame('CHILL');
       return;
     }
-    if (hitRect(pos.x, pos.y, 46, 216, W - 92, 46)) {
+    if (hitRect(pos.x, pos.y, 68, 326, W - 136, 70)) {
       state.selectedModeIdx = 1;
       sound.playMenuSelect();
-      startGame('ARCADE');
+      startGame('CHALLENGE');
       return;
     }
     keyJustPressed.confirm = true;
@@ -151,13 +150,13 @@ canvas.addEventListener('pointerdown', (e) => {
   }
 
   if (state.screen === 'PAUSED') {
-    if (hitRect(pos.x, pos.y, 60, H / 2 + 6, W - 120, 34)) {
+    if (hitRect(pos.x, pos.y, 90, H / 2 + 12, W - 180, 50)) {
       state.screen = 'PLAYING';
       sound.playMenuSelect();
       syncHeaderButtons();
       return;
     }
-    if (hitRect(pos.x, pos.y, 60, H / 2 + 48, W - 120, 34)) {
+    if (hitRect(pos.x, pos.y, 90, H / 2 + 74, W - 180, 50)) {
       state.screen = 'TITLE';
       sound.stopBgm();
       syncHeaderButtons();
@@ -168,12 +167,12 @@ canvas.addEventListener('pointerdown', (e) => {
   }
 
   if (state.screen === 'GAMEOVER') {
-    if (hitRect(pos.x, pos.y, 56, 296, W - 112, 32)) {
+    if (hitRect(pos.x, pos.y, 84, 466, W - 168, 48)) {
       sound.playMenuSelect();
       startGame(state.mode);
       return;
     }
-    if (hitRect(pos.x, pos.y, 56, 334, W - 112, 28)) {
+    if (hitRect(pos.x, pos.y, 84, 524, W - 168, 42)) {
       state.screen = 'TITLE';
       syncHeaderButtons();
       return;
@@ -185,10 +184,9 @@ canvas.addEventListener('pointerdown', (e) => {
   keyJustPressed.drop = true;
 });
 
-// Persistent high scores
 function loadBest(mode) {
   try {
-    const raw = localStorage.getItem(`pixel_crane_best_${mode}`);
+    const raw = localStorage.getItem(`pixel_crane_hd_best_${mode}`);
     return raw ? JSON.parse(raw) : { score: 0, floor: 0 };
   } catch {
     return { score: 0, floor: 0 };
@@ -202,7 +200,7 @@ function saveBest(mode, score, floor) {
     floor: Math.max(prev.floor, floor),
   };
   try {
-    localStorage.setItem(`pixel_crane_best_${mode}`, JSON.stringify(next));
+    localStorage.setItem(`pixel_crane_hd_best_${mode}`, JSON.stringify(next));
   } catch {
     // Ignore storage quota errors
   }
@@ -212,20 +210,24 @@ function saveBest(mode, score, floor) {
 // Game State
 const state = {
   screen: 'TITLE', // 'TITLE' | 'PLAYING' | 'PAUSED' | 'GAMEOVER'
-  mode: 'ZEN', // 'ZEN' | 'ARCADE'
-  selectedModeIdx: 0, // 0 = ZEN, 1 = ARCADE
+  mode: 'CHILL', // 'CHILL' | 'CHALLENGE'
+  selectedModeIdx: 0, // 0 = CHILL, 1 = CHALLENGE
   time: 0,
   score: 0,
   floor: 0,
   combo: 0,
-  hearts: 3,
+  hearts: 5,
+  maxHearts: 5,
   cameraY: 0,
   targetCameraY: 0,
   lastBiomeIdx: 0,
   bannerText: '',
+  bannerSub: '',
   bannerTimer: 0,
   shakeTimer: 0,
   shakeIntensity: 0,
+  towerSwayPhase: 0,
+  towerSwayAmp: 0,
   stack: [],
   activeBox: null,
   fallingPieces: [],
@@ -233,12 +235,25 @@ const state = {
   shockwaves: [],
   floatingTexts: [],
   craneDir: 1,
-  craneSpeed: 115,
+  craneSpeed: 165,
 };
 
-function triggerShake(intensity = 3, duration = 0.14) {
+function getTowerSwayOffset(stackIndex) {
+  if (stackIndex <= 0) return 0;
+  // Smooth progressive sway: anchored at ship base, gently stronger higher up
+  const heightFactor = Math.min(1.35, stackIndex / 12);
+  return Math.sin(state.towerSwayPhase) * state.towerSwayAmp * heightFactor;
+}
+
+function triggerShake(intensity = 4, duration = 0.14) {
   state.shakeIntensity = Math.max(state.shakeIntensity, intensity);
   state.shakeTimer = Math.max(state.shakeTimer, duration);
+}
+
+function showBanner(title, sub = '', duration = 2.5) {
+  state.bannerText = title;
+  state.bannerSub = sub;
+  state.bannerTimer = duration;
 }
 
 function spawnNextBox() {
@@ -249,15 +264,18 @@ function spawnNextBox() {
   const startLeft = nextFloor % 2 === 1;
 
   state.craneDir = startLeft ? 1 : -1;
-  state.craneSpeed = Math.min(225, 108 + state.floor * 2.6);
+  const baseSpd = state.mode === 'CHILL' ? 155 : 178;
+  const ramp = state.mode === 'CHILL' ? 3.2 : 4.4;
+  state.craneSpeed = Math.min(state.mode === 'CHILL' ? 305 : 345, baseSpd + state.floor * ramp);
 
   state.activeBox = {
-    x: startLeft ? 28 : W - 28 - top.w,
-    y: HOOK_Y + 4,
+    x: startLeft ? 42 : W - 42 - top.w,
+    y: HOOK_Y + 6,
     w: top.w,
     h: BOX_H,
     styleIndex,
     isGold,
+    floorNum: nextFloor,
     dropping: false,
     vy: 0,
     tilt: 0,
@@ -271,14 +289,18 @@ function startGame(mode) {
   state.score = 0;
   state.floor = 0;
   state.combo = 0;
-  state.hearts = 3;
+  state.maxHearts = mode === 'CHILL' ? 5 : 3;
+  state.hearts = state.maxHearts;
   state.cameraY = 0;
   state.targetCameraY = 0;
   state.lastBiomeIdx = 0;
   state.bannerText = '';
+  state.bannerSub = '';
   state.bannerTimer = 0;
   state.shakeTimer = 0;
   state.shakeIntensity = 0;
+  state.towerSwayPhase = 0;
+  state.towerSwayAmp = 0;
   state.fallingPieces = [];
   state.particles = [];
   state.shockwaves = [];
@@ -292,6 +314,7 @@ function startGame(mode) {
       h: BOX_H,
       styleIndex: 0,
       isGold: false,
+      floorNum: 0,
       squash: 1,
       isBase: true,
     },
@@ -302,18 +325,35 @@ function startGame(mode) {
   syncHeaderButtons();
 }
 
-function addParticles(x, y, color, count = 14) {
+function addParticles(x, y, color, count = 16) {
   for (let i = 0; i < count; i++) {
     const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
-    const speed = 40 + Math.random() * 110;
+    const speed = 60 + Math.random() * 150;
     state.particles.push({
       x,
       y,
       vx: Math.cos(angle) * speed,
-      vy: Math.sin(angle) * speed - 35,
-      size: 2 + Math.floor(Math.random() * 3),
+      vy: Math.sin(angle) * speed - 50,
+      size: 3 + Math.floor(Math.random() * 4),
       color,
-      life: 0.45 + Math.random() * 0.25,
+      life: 0.5 + Math.random() * 0.3,
+    });
+  }
+}
+
+function addConfetti(x, y) {
+  const colors = ['#fde047', '#38bdf8', '#4ade80', '#f472b6', '#fb923c'];
+  for (let i = 0; i < 28; i++) {
+    const angle = -Math.PI * 0.15 - Math.random() * Math.PI * 0.7;
+    const speed = 100 + Math.random() * 220;
+    state.particles.push({
+      x,
+      y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      size: 4 + Math.floor(Math.random() * 3),
+      color: colors[i % colors.length],
+      life: 0.8 + Math.random() * 0.45,
     });
   }
 }
@@ -321,163 +361,198 @@ function addParticles(x, y, color, count = 14) {
 function addFloatingText(text, x, y, color = '#fde047') {
   state.floatingTexts.push({
     text,
-    x: Math.max(54, Math.min(W - 54, x)),
+    x: Math.max(90, Math.min(W - 90, x)),
     y,
     color,
-    life: 0.95,
+    life: 1.05,
   });
 }
 
 function handleLanding() {
   const box = state.activeBox;
-  const prev = state.stack[state.stack.length - 1];
+  const topIdx = state.stack.length - 1;
+  const prev = state.stack[topIdx];
   const worldBoxY = box.y - state.cameraY;
   const targetY = prev.y - BOX_H;
 
   if (worldBoxY < targetY) return;
 
-  const delta = box.x - prev.x;
-  const absDelta = Math.abs(delta);
-  const tolerance = state.mode === 'ZEN' ? 9 : 6;
+  // Account for top container's live sway position
+  const prevSway = getTowerSwayOffset(topIdx);
+  const prevLiveX = prev.x + prevSway;
 
-  const overlapLeft = Math.max(box.x, prev.x);
-  const overlapRight = Math.min(box.x + box.w, prev.x + prev.w);
+  const delta = box.x - prevLiveX;
+  const absDelta = Math.abs(delta);
+  const tolerance = state.mode === 'CHILL' ? 13 : 9;
+
+  const overlapLeft = Math.max(box.x, prevLiveX);
+  const overlapRight = Math.min(box.x + box.w, prevLiveX + prev.w);
   const overlapW = overlapRight - overlapLeft;
 
-  if (overlapW <= 2) {
+  if (overlapW <= 4) {
+    // Missed completely -> lose 1 heart in both modes
     state.combo = 0;
     sound.playSplash();
     gamepad.rumble('miss');
-    triggerShake(4, 0.16);
+    triggerShake(6, 0.18);
     state.fallingPieces.push({
       x: box.x,
       y: worldBoxY,
       w: box.w,
       h: BOX_H,
-      vx: delta > 0 ? 25 : -25,
-      vy: 160,
+      vx: delta > 0 ? 35 : -35,
+      vy: 220,
       styleIndex: box.styleIndex,
       isGold: box.isGold,
+      floorNum: box.floorNum,
     });
 
-    if (state.mode === 'ARCADE') {
-      state.hearts -= 1;
-      addFloatingText('MISS! -1❤', box.x + box.w / 2, targetY - 12, '#f87171');
-      if (state.hearts <= 0) {
-        state.screen = 'GAMEOVER';
-        saveBest(state.mode, state.score, state.floor);
-        sound.stopBgm();
-        syncHeaderButtons();
-        return;
-      }
-    } else {
-      addFloatingText('落水啦~ 再来!', W / 2, targetY - 12, '#7dd3fc');
+    state.hearts -= 1;
+    addFloatingText('落水! -1❤', box.x + box.w / 2, targetY - 18, '#f87171');
+    if (state.hearts <= 0) {
+      state.screen = 'GAMEOVER';
+      saveBest(state.mode, state.score, state.floor);
+      sound.stopBgm();
+      syncHeaderButtons();
+      return;
     }
 
     spawnNextBox();
     return;
   }
 
-  let placedX = overlapLeft;
+  let placedLiveX = overlapLeft;
   let placedW = overlapW;
   let isPerfect = false;
 
   if (absDelta <= tolerance) {
     isPerfect = true;
-    placedX = prev.x;
+    placedLiveX = prevLiveX;
     placedW = prev.w;
     state.combo += 1;
 
-    const widenThreshold = state.mode === 'ZEN' ? 2 : 3;
+    // Perfect landing stabilizes tower sway!
+    state.towerSwayAmp = Math.max(0, state.towerSwayAmp * 0.65 - 1.2);
+
+    const widenThreshold = state.mode === 'CHILL' ? 2 : 3;
     if (state.combo % widenThreshold === 0 && placedW < INIT_W) {
-      const grow = 8;
+      const grow = 12;
       placedW = Math.min(INIT_W, placedW + grow);
-      placedX = Math.max(16, Math.min(W - 16 - placedW, placedX - grow / 2));
-      addFloatingText('箱体加宽!', placedX + placedW / 2, targetY - 30, '#4ade80');
+      placedLiveX = Math.max(24, Math.min(W - 24 - placedW, placedLiveX - grow / 2));
+      addFloatingText('箱体加宽!', placedLiveX + placedW / 2, targetY - 42, '#4ade80');
       sound.playMilestone();
     } else {
       sound.playPerfect(state.combo);
     }
 
     gamepad.rumble('perfect');
-    triggerShake(2.5, 0.12);
-    addParticles(placedX + placedW / 2, targetY + BOX_H / 2, '#fde047', 18);
+    triggerShake(3.5, 0.12);
+    addParticles(placedLiveX + placedW / 2, targetY + BOX_H / 2, '#fde047', 22);
     state.shockwaves.push({
-      x: placedX,
+      x: placedLiveX,
       y: targetY,
       w: placedW,
-      life: 0.35,
-      maxLife: 0.35,
+      h: BOX_H,
+      life: 0.38,
+      maxLife: 0.38,
       color: '#fde047',
     });
     addFloatingText(
       `PERFECT! x${state.combo}`,
-      placedX + placedW / 2,
-      targetY - 14,
+      placedLiveX + placedW / 2,
+      targetY - 18,
       '#fde047'
     );
   } else {
     state.combo = 0;
     sound.playLand();
     gamepad.rumble('land');
-    triggerShake(1.5, 0.08);
+    triggerShake(2.2, 0.09);
 
-    if (state.mode === 'ZEN') {
-      if (overlapW < ZEN_MIN_W) {
+    // Off-center landing adds gentle tower sway
+    const maxSway = state.mode === 'CHILL' ? 11 : 18;
+    const swayGain = Math.min(3.2, (absDelta / prev.w) * (state.mode === 'CHILL' ? 5.5 : 8.5));
+    state.towerSwayAmp = Math.min(maxSway, state.towerSwayAmp + swayGain);
+
+    if (state.mode === 'CHILL') {
+      if (overlapW < CHILL_MIN_W) {
         const center = overlapLeft + overlapW / 2;
-        placedW = ZEN_MIN_W;
-        placedX = Math.max(16, Math.min(W - 16 - placedW, center - placedW / 2));
+        placedW = CHILL_MIN_W;
+        placedLiveX = Math.max(24, Math.min(W - 24 - placedW, center - placedW / 2));
       }
     } else {
       sound.playSlice();
       const sliceW = box.w - overlapW;
       const sliceX = delta > 0 ? overlapRight : box.x;
-      if (sliceW > 2) {
+      if (sliceW > 3) {
         state.fallingPieces.push({
           x: sliceX,
           y: worldBoxY,
           w: sliceW,
           h: BOX_H,
-          vx: delta > 0 ? 55 : -55,
-          vy: 40,
+          vx: delta > 0 ? 75 : -75,
+          vy: 55,
           styleIndex: box.styleIndex,
           isGold: box.isGold,
+          floorNum: box.floorNum,
         });
       }
-      if (placedW < ARCADE_MIN_W) {
-        placedW = ARCADE_MIN_W;
+      if (placedW < CHALLENGE_MIN_W) {
+        placedW = CHALLENGE_MIN_W;
       }
     }
-    addParticles(placedX + placedW / 2, targetY + BOX_H, '#e2e8f0', 8);
+    addParticles(placedLiveX + placedW / 2, targetY + BOX_H, '#e2e8f0', 10);
   }
 
   state.floor += 1;
+  const mult = state.mode === 'CHALLENGE' ? 1.5 : 1;
   const basePts = box.isGold ? 200 : 100;
-  const comboBonus = isPerfect ? state.combo * 25 : 0;
-  state.score += basePts + comboBonus;
+  const comboBonus = isPerfect ? state.combo * 30 : 0;
+  state.score += Math.round((basePts + comboBonus) * mult);
+
+  // Store un-swayed base X so tower sway animates smoothly around it
+  const newFloorSway = getTowerSwayOffset(topIdx + 1);
+  let storedX = placedLiveX - newFloorSway;
+
+  // Stage / Milestone Rewards every 5F and 10F!
+  const biome = getBiomeInfo(state.floor);
+  if (state.floor % 10 === 0) {
+    state.score += Math.round(1000 * mult);
+    const healed = state.hearts < state.maxHearts;
+    state.hearts = Math.min(state.maxHearts, state.hearts + 1);
+    placedW = INIT_W;
+    storedX = Math.max(24, Math.min(W - 24 - placedW, storedX));
+    state.towerSwayAmp *= 0.35;
+    addConfetti(placedLiveX + placedW / 2, targetY);
+    sound.playMilestone();
+    gamepad.rumble('milestone');
+    const healText = healed ? ' · 恢复1❤' : ' · 满血奖励';
+    showBanner(`${state.floor}F 里程碑 · ${biome.name}!`, `+1000分 · 满宽修复${healText}`, 2.8);
+    state.lastBiomeIdx = biome.index;
+  } else if (state.floor % 5 === 0) {
+    state.score += Math.round(500 * mult);
+    placedW = Math.min(INIT_W, placedW + 18);
+    state.towerSwayAmp *= 0.5;
+    addConfetti(placedLiveX + placedW / 2, targetY);
+    sound.playMilestone();
+    gamepad.rumble('milestone');
+    showBanner(`${state.floor}F 阶段奖励!`, '+500分 · 箱体加宽 · 塔身稳固', 2.2);
+  }
 
   state.stack.push({
-    x: placedX,
+    x: storedX,
     y: targetY,
     w: placedW,
     h: BOX_H,
     styleIndex: box.styleIndex,
     isGold: box.isGold,
-    squash: 0.8,
+    floorNum: state.floor,
+    squash: 0.78,
     isBase: false,
   });
 
-  const desiredTopScreenY = 365;
+  const desiredTopScreenY = 550;
   state.targetCameraY = Math.max(0, desiredTopScreenY - targetY);
-
-  const biome = getBiomeInfo(state.floor);
-  if (biome.index > state.lastBiomeIdx) {
-    state.lastBiomeIdx = biome.index;
-    state.bannerText = `进入 ${biome.name}!`;
-    state.bannerTimer = 2.4;
-    sound.playMilestone();
-    gamepad.rumble('milestone');
-  }
 
   saveBest(state.mode, state.score, state.floor);
   spawnNextBox();
@@ -512,7 +587,7 @@ function update(dt) {
     }
     if (confirmPressed) {
       sound.playMenuSelect();
-      startGame(state.selectedModeIdx === 0 ? 'ZEN' : 'ARCADE');
+      startGame(state.selectedModeIdx === 0 ? 'CHILL' : 'CHALLENGE');
     }
     return;
   }
@@ -554,6 +629,13 @@ function update(dt) {
 
   state.cameraY += (state.targetCameraY - state.cameraY) * Math.min(1, dt * 6.5);
 
+  // Gentle baseline sway once tower reaches 3+ floors
+  const naturalMinSway = state.floor >= 3 ? Math.min(6, (state.floor - 2) * 0.45) : 0;
+  if (state.towerSwayAmp < naturalMinSway) {
+    state.towerSwayAmp += (naturalMinSway - state.towerSwayAmp) * dt * 1.5;
+  }
+  state.towerSwayPhase += dt * (1.7 + Math.min(0.8, state.floor * 0.02));
+
   if (state.bannerTimer > 0) state.bannerTimer -= dt;
   if (state.shakeTimer > 0) {
     state.shakeTimer -= dt;
@@ -578,16 +660,17 @@ function update(dt) {
       if (keys.right) nudge += 1;
       nudge = Math.max(-1, Math.min(1, nudge));
 
-      // Sinusoidal edge slowdown for natural crane swing feel
-      const minX = 14;
-      const maxX = W - 14 - box.w;
+      const minX = 22;
+      const maxX = W - 22 - box.w;
       const span = Math.max(1, maxX - minX);
-      const normPos = (box.x - minX) / span; // 0..1
-      const edgeEase = 0.55 + 0.45 * Math.sin(normPos * Math.PI);
+      const normPos = (box.x - minX) / span;
+      const edgeEase = 0.52 + 0.48 * Math.sin(normPos * Math.PI);
 
-      const vx = state.craneDir * state.craneSpeed * edgeEase + nudge * 65;
+      const vx = state.craneDir * state.craneSpeed * edgeEase + nudge * 95;
       box.x += vx * dt;
-      box.tilt = Math.max(-0.07, Math.min(0.07, -vx * 0.00028));
+      // More expressive pendulum tilt while hanging
+      const targetTilt = Math.max(-0.11, Math.min(0.11, -vx * 0.00038 + Math.sin(state.time * 4.2) * 0.02));
+      box.tilt += (targetTilt - box.tilt) * Math.min(1, dt * 10);
 
       if (box.x <= minX) {
         box.x = minX;
@@ -599,12 +682,12 @@ function update(dt) {
 
       if (dropPressed && box.spawnTimer <= 0) {
         box.dropping = true;
-        box.vy = 290;
+        box.vy = 420;
         box.tilt = 0;
         sound.playDrop();
       }
     } else {
-      box.vy += 1700 * dt;
+      box.vy += 2450 * dt;
       box.y += box.vy * dt;
       handleLanding();
     }
@@ -612,17 +695,17 @@ function update(dt) {
 
   for (let i = state.fallingPieces.length - 1; i >= 0; i--) {
     const p = state.fallingPieces[i];
-    p.vy += 900 * dt;
+    p.vy += 1300 * dt;
     p.x += p.vx * dt;
     p.y += p.vy * dt;
-    if (p.y + state.cameraY > H + 60) {
+    if (p.y + state.cameraY > H + 80) {
       state.fallingPieces.splice(i, 1);
     }
   }
 
   for (let i = state.particles.length - 1; i >= 0; i--) {
     const pt = state.particles[i];
-    pt.vy += 260 * dt;
+    pt.vy += 380 * dt;
     pt.x += pt.vx * dt;
     pt.y += pt.vy * dt;
     pt.life -= dt;
@@ -641,7 +724,7 @@ function update(dt) {
 
   for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
     const ft = state.floatingTexts[i];
-    ft.y -= 28 * dt;
+    ft.y -= 42 * dt;
     ft.life -= dt;
     if (ft.life <= 0) {
       state.floatingTexts.splice(i, 1);
@@ -662,44 +745,44 @@ function render() {
 
   if (state.screen === 'TITLE') {
     drawShipBase(ctx, (W - INIT_W) / 2, BASE_Y, INIT_W, state.time);
-    drawContainer(ctx, (W - INIT_W) / 2, BASE_Y - BOX_H, INIT_W, BOX_H, 1, false, 1, 0, state.time);
-    drawContainer(ctx, (W - INIT_W) / 2 + 4, BASE_Y - BOX_H * 2, INIT_W - 8, BOX_H, 3, true, 1, 0, state.time);
+    drawContainer(ctx, (W - INIT_W) / 2, BASE_Y - BOX_H, INIT_W, BOX_H, 1, false, 1, 0, state.time, 1);
+    drawContainer(ctx, (W - INIT_W) / 2 + 6, BASE_Y - BOX_H * 2, INIT_W - 12, BOX_H, 3, true, 1, 0, state.time, 10);
 
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
-    ctx.fillRect(28, 72, W - 56, 260);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+    ctx.fillRect(42, 108, W - 84, 396);
     ctx.strokeStyle = '#fbbf24';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(28, 72, W - 56, 260);
+    ctx.lineWidth = 4;
+    ctx.strokeRect(42, 108, W - 84, 396);
 
-    drawPixelText(ctx, '像素海港吊机叠叠乐', W / 2, 108, { size: 20, color: '#fde047' });
-    drawPixelText(ctx, 'PIXEL CRANE: HARBOR STACKER', W / 2, 132, { size: 10, color: '#94a3b8' });
+    drawPixelText(ctx, '像素海港吊机叠叠乐', W / 2, 162, { size: 30, color: '#fde047' });
+    drawPixelText(ctx, 'PIXEL CRANE · HD EDITION', W / 2, 198, { size: 14, color: '#94a3b8' });
 
     const modes = [
-      { title: '1. 禅意模式 (ZEN)', desc: '无生命限制 · 轻松解压码到外太空' },
-      { title: '2. 街机模式 (ARCADE)', desc: '3颗心 · 错位切割 · 挑战最高分' },
+      { title: '1. 休闲模式 (CHILL · 推荐)', desc: '5颗心容错 · 每5层/10层阶段奖励 · 轻松上太空' },
+      { title: '2. 挑战模式 (CHALLENGE)', desc: '3颗心 · 错位切割 · 晃动更强 · 1.5倍高分' },
     ];
     modes.forEach((m, idx) => {
-      const y = 178 + idx * 58;
+      const y = 275 + idx * 86;
       const selected = state.selectedModeIdx === idx;
       ctx.fillStyle = selected ? '#1e3a8a' : '#0f172a';
-      ctx.fillRect(46, y - 20, W - 92, 46);
+      ctx.fillRect(68, y - 35, W - 136, 70);
       ctx.strokeStyle = selected ? '#38bdf8' : '#334155';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(46, y - 20, W - 92, 46);
-      drawPixelText(ctx, (selected ? '▶ ' : '  ') + m.title, W / 2, y - 4, {
-        size: 13,
+      ctx.lineWidth = 3;
+      ctx.strokeRect(68, y - 35, W - 136, 70);
+      drawPixelText(ctx, (selected ? '▶ ' : '  ') + m.title, W / 2, y - 9, {
+        size: 18,
         color: selected ? '#fde047' : '#e2e8f0',
       });
-      drawPixelText(ctx, m.desc, W / 2, y + 14, { size: 10, color: '#94a3b8', bold: false });
+      drawPixelText(ctx, m.desc, W / 2, y + 17, { size: 13, color: '#94a3b8', bold: false });
     });
 
-    const best = loadBest(state.selectedModeIdx === 0 ? 'ZEN' : 'ARCADE');
-    drawPixelText(ctx, `最高纪录: ${best.floor}层  ${best.score}分`, W / 2, 292, {
-      size: 12,
+    const best = loadBest(state.selectedModeIdx === 0 ? 'CHILL' : 'CHALLENGE');
+    drawPixelText(ctx, `最高纪录: ${best.floor}层  ${best.score}分`, W / 2, 442, {
+      size: 17,
       color: '#4ade80',
     });
-    drawPixelText(ctx, '按 手柄 A / 空格 / 点击 开始', W / 2, 316, {
-      size: 12,
+    drawPixelText(ctx, '按 手柄 A / 空格 / 点击 开始码货', W / 2, 478, {
+      size: 16,
       color: '#f8fafc',
     });
     ctx.restore();
@@ -715,31 +798,35 @@ function render() {
   for (let i = 1; i < state.stack.length; i++) {
     const b = state.stack[i];
     const sy = b.y + camY;
-    if (sy > H + 40 || sy + b.h < -40) continue;
-    drawContainer(ctx, b.x, sy, b.w, b.h, b.styleIndex, b.isGold, b.squash, 0, state.time);
+    if (sy > H + 60 || sy + b.h < -60) continue;
+    const swayX = getTowerSwayOffset(i);
+    drawContainer(ctx, b.x + swayX, sy, b.w, b.h, b.styleIndex, b.isGold, b.squash, 0, state.time, b.floorNum);
   }
 
   for (const p of state.fallingPieces) {
-    drawContainer(ctx, p.x, p.y + camY, p.w, p.h, p.styleIndex, p.isGold, 1, 0, state.time);
+    drawContainer(ctx, p.x, p.y + camY, p.w, p.h, p.styleIndex, p.isGold, 1, 0, state.time, p.floorNum);
   }
 
   // Crane, Drop Guide & Active Box
   const box = state.activeBox;
   if (box) {
-    const prev = state.stack[state.stack.length - 1];
-    const spawnOffset = box.spawnTimer > 0 ? -(box.spawnTimer / 0.18) * 18 : 0;
-    const drawY = box.y + spawnOffset;
+    const topIdx = state.stack.length - 1;
+    const prev = state.stack[topIdx];
+    const spawnOffset = box.spawnTimer > 0 ? -(box.spawnTimer / 0.18) * 26 : 0;
+    const arcLift = !box.dropping ? -Math.abs(box.tilt) * 28 : 0;
+    const drawY = box.y + spawnOffset + arcLift;
 
     if (!box.dropping && prev) {
-      const tolerance = state.mode === 'ZEN' ? 9 : 6;
-      const isPerfectZone = Math.abs(box.x - prev.x) <= tolerance;
+      const prevLiveX = prev.x + getTowerSwayOffset(topIdx);
+      const tolerance = state.mode === 'CHILL' ? 13 : 9;
+      const isPerfectZone = Math.abs(box.x - prevLiveX) <= tolerance;
       drawDropGuide(
         ctx,
         box.x,
         box.w,
         drawY + box.h,
         prev.y + camY,
-        prev.x,
+        prevLiveX,
         prev.w,
         isPerfectZone,
         state.time
@@ -747,13 +834,13 @@ function render() {
     }
 
     const hookX = box.x + box.w / 2;
-    drawCrane(ctx, W, hookX, CRANE_TOP_Y, HOOK_Y + spawnOffset, box.w, !box.dropping, box.tilt);
-    drawContainer(ctx, box.x, drawY, box.w, box.h, box.styleIndex, box.isGold, 1, box.tilt, state.time);
+    drawCrane(ctx, W, hookX, CRANE_TOP_Y, HOOK_Y + spawnOffset + arcLift, box.w, !box.dropping, box.tilt);
+    drawContainer(ctx, box.x, drawY, box.w, box.h, box.styleIndex, box.isGold, 1, box.tilt, state.time, box.floorNum);
   }
 
   for (const sw of state.shockwaves) {
     const progress = 1 - sw.life / sw.maxLife;
-    drawShockwave(ctx, sw.x, sw.y + camY, sw.w, progress, sw.color);
+    drawShockwave(ctx, sw.x, sw.y + camY, sw.w, sw.h, progress, sw.color);
   }
 
   for (const pt of state.particles) {
@@ -762,84 +849,106 @@ function render() {
   }
 
   for (const ft of state.floatingTexts) {
-    drawPixelText(ctx, ft.text, ft.x, ft.y + camY, { size: 13, color: ft.color });
+    drawPixelText(ctx, ft.text, ft.x, ft.y + camY, { size: 19, color: ft.color });
   }
 
-  // HUD Bar
+  // HD HUD Bar
   const biome = getBiomeInfo(state.floor);
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
-  ctx.fillRect(0, 0, W, 42);
-  drawPixelText(ctx, `${state.floor}F`, 12, 15, { size: 15, color: '#38bdf8', align: 'left' });
-  drawPixelText(ctx, biome.name, 12, 32, { size: 10, color: '#94a3b8', align: 'left', bold: false });
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.84)';
+  ctx.fillRect(0, 0, W, 62);
+  drawPixelText(ctx, `${state.floor}F`, 18, 22, { size: 22, color: '#38bdf8', align: 'left' });
+  drawPixelText(ctx, `${biome.name} · ${biome.rank}`, 18, 46, {
+    size: 13,
+    color: '#94a3b8',
+    align: 'left',
+    bold: false,
+  });
 
-  drawPixelText(ctx, `SCORE ${state.score}`, W / 2, 15, { size: 15, color: '#fde047' });
+  drawPixelText(ctx, `SCORE ${state.score}`, W / 2, 22, { size: 21, color: '#fde047' });
   if (state.combo >= 2) {
-    drawPixelText(ctx, `COMBO x${state.combo} 🔥`, W / 2, 32, { size: 10, color: '#fb923c' });
-  }
-
-  if (state.mode === 'ARCADE') {
-    const heartsStr = '❤'.repeat(Math.max(0, state.hearts)) + '♡'.repeat(Math.max(0, 3 - state.hearts));
-    drawPixelText(ctx, heartsStr, W - 12, 20, { size: 14, color: '#f87171', align: 'right' });
+    drawPixelText(ctx, `COMBO x${state.combo} 🔥`, W / 2, 46, { size: 14, color: '#fb923c' });
   } else {
-    drawPixelText(ctx, 'ZEN', W - 12, 20, { size: 13, color: '#4ade80', align: 'right' });
+    const nextMilestone = Math.ceil((state.floor + 1) / 5) * 5;
+    drawPixelText(ctx, `距下次奖励: ${nextMilestone - state.floor}层`, W / 2, 46, {
+      size: 12,
+      color: '#64748b',
+      bold: false,
+    });
   }
 
+  const heartsStr =
+    '❤'.repeat(Math.max(0, state.hearts)) + '♡'.repeat(Math.max(0, state.maxHearts - state.hearts));
+  drawPixelText(ctx, heartsStr, W - 18, 22, { size: 18, color: '#f87171', align: 'right' });
+  drawPixelText(ctx, state.mode === 'CHILL' ? '休闲' : '挑战 1.5x', W - 18, 46, {
+    size: 12,
+    color: state.mode === 'CHILL' ? '#4ade80' : '#fbbf24',
+    align: 'right',
+  });
+
+  // Milestone Reward Banner
   if (state.bannerTimer > 0) {
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
-    ctx.fillRect(50, 128, W - 100, 36);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+    ctx.fillRect(54, 188, W - 108, 66);
     ctx.strokeStyle = '#fde047';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(50, 128, W - 100, 36);
-    drawPixelText(ctx, state.bannerText, W / 2, 146, { size: 15, color: '#fde047' });
+    ctx.lineWidth = 3;
+    ctx.strokeRect(54, 188, W - 108, 66);
+    drawPixelText(ctx, state.bannerText, W / 2, 210, { size: 20, color: '#fde047' });
+    if (state.bannerSub) {
+      drawPixelText(ctx, state.bannerSub, W / 2, 236, { size: 13, color: '#4ade80', bold: false });
+    }
   }
 
+  // Pause overlay
   if (state.screen === 'PAUSED') {
-    ctx.fillStyle = 'rgba(9, 14, 26, 0.82)';
+    ctx.fillStyle = 'rgba(9, 14, 26, 0.84)';
     ctx.fillRect(0, 0, W, H);
-    drawPixelText(ctx, '已暂停 PAUSED', W / 2, H / 2 - 28, { size: 22, color: '#fde047' });
+    drawPixelText(ctx, '已暂停 PAUSED', W / 2, H / 2 - 42, { size: 32, color: '#fde047' });
 
     ctx.fillStyle = '#1e3a8a';
-    ctx.fillRect(60, H / 2 + 6, W - 120, 34);
+    ctx.fillRect(90, H / 2 + 12, W - 180, 50);
     ctx.strokeStyle = '#38bdf8';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(60, H / 2 + 6, W - 120, 34);
-    drawPixelText(ctx, '继续游戏 (A / 空格)', W / 2, H / 2 + 23, { size: 12, color: '#f8fafc' });
+    ctx.lineWidth = 3;
+    ctx.strokeRect(90, H / 2 + 12, W - 180, 50);
+    drawPixelText(ctx, '继续游戏 (A / 空格)', W / 2, H / 2 + 37, { size: 18, color: '#f8fafc' });
 
     ctx.fillStyle = '#0f172a';
-    ctx.fillRect(60, H / 2 + 48, W - 120, 34);
+    ctx.fillRect(90, H / 2 + 74, W - 180, 50);
     ctx.strokeStyle = '#475569';
-    ctx.strokeRect(60, H / 2 + 48, W - 120, 34);
-    drawPixelText(ctx, '返回主菜单 (B / R)', W / 2, H / 2 + 65, { size: 12, color: '#cbd5e1' });
+    ctx.strokeRect(90, H / 2 + 74, W - 180, 50);
+    drawPixelText(ctx, '返回主菜单 (B / R)', W / 2, H / 2 + 99, { size: 18, color: '#cbd5e1' });
   }
 
+  // Game Over overlay
   if (state.screen === 'GAMEOVER') {
     const best = loadBest(state.mode);
-    ctx.fillStyle = 'rgba(9, 14, 26, 0.86)';
-    ctx.fillRect(36, 140, W - 72, 232);
+    const rank = getBiomeInfo(state.floor).rank;
+    ctx.fillStyle = 'rgba(9, 14, 26, 0.88)';
+    ctx.fillRect(54, 200, W - 108, 390);
     ctx.strokeStyle = '#f87171';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(36, 140, W - 72, 232);
+    ctx.lineWidth = 4;
+    ctx.strokeRect(54, 200, W - 108, 390);
 
-    drawPixelText(ctx, '游戏结束 GAME OVER', W / 2, 174, { size: 19, color: '#f87171' });
-    drawPixelText(ctx, `本次高度: ${state.floor} 层`, W / 2, 210, { size: 14, color: '#38bdf8' });
-    drawPixelText(ctx, `本次得分: ${state.score}`, W / 2, 234, { size: 14, color: '#fde047' });
-    drawPixelText(ctx, `最高纪录: ${best.floor}层 / ${best.score}分`, W / 2, 266, {
-      size: 12,
+    drawPixelText(ctx, '本局结束 GAME OVER', W / 2, 250, { size: 28, color: '#f87171' });
+    drawPixelText(ctx, `获得称号: ${rank}`, W / 2, 294, { size: 18, color: '#38bdf8' });
+    drawPixelText(ctx, `本次高度: ${state.floor} 层`, W / 2, 338, { size: 20, color: '#f8fafc' });
+    drawPixelText(ctx, `本次得分: ${state.score}`, W / 2, 374, { size: 20, color: '#fde047' });
+    drawPixelText(ctx, `最高纪录: ${best.floor}层 / ${best.score}分`, W / 2, 420, {
+      size: 16,
       color: '#4ade80',
     });
 
     ctx.fillStyle = '#1e3a8a';
-    ctx.fillRect(56, 296, W - 112, 32);
+    ctx.fillRect(84, 466, W - 168, 48);
     ctx.strokeStyle = '#38bdf8';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(56, 296, W - 112, 32);
-    drawPixelText(ctx, '再来一局 (A / 空格)', W / 2, 312, { size: 12, color: '#f8fafc' });
+    ctx.lineWidth = 3;
+    ctx.strokeRect(84, 466, W - 168, 48);
+    drawPixelText(ctx, '再来一局 (A / 空格)', W / 2, 490, { size: 18, color: '#f8fafc' });
 
     ctx.fillStyle = '#0f172a';
-    ctx.fillRect(56, 334, W - 112, 28);
+    ctx.fillRect(84, 524, W - 168, 42);
     ctx.strokeStyle = '#475569';
-    ctx.strokeRect(56, 334, W - 112, 28);
-    drawPixelText(ctx, '返回主菜单 (B / Start)', W / 2, 348, { size: 11, color: '#cbd5e1' });
+    ctx.strokeRect(84, 524, W - 168, 42);
+    drawPixelText(ctx, '返回主菜单 (B / Start)', W / 2, 545, { size: 15, color: '#cbd5e1' });
   }
 
   ctx.restore();
@@ -860,6 +969,7 @@ function loop(now) {
     score: state.score,
     combo: state.combo,
     hearts: state.hearts,
+    swayAmp: Number(state.towerSwayAmp.toFixed(2)),
     muted: sound.muted,
   };
 
