@@ -6,9 +6,12 @@ export class GamepadManager {
     this.prevAxesDir = { x: 0, y: 0 };
     this.activeIndex = null;
     this.connectedName = '';
+    this.pulseTimer = null;
 
     this.justPressed = {
       drop: false,
+      confirm: false,
+      cancel: false,
       pause: false,
       mute: false,
       restart: false,
@@ -34,18 +37,27 @@ export class GamepadManager {
     });
   }
 
+  _pulseBadge() {
+    if (!this.statusEl) return;
+    this.statusEl.classList.add('active-pulse');
+    clearTimeout(this.pulseTimer);
+    this.pulseTimer = setTimeout(() => {
+      this.statusEl?.classList.remove('active-pulse');
+    }, 150);
+  }
+
   _updateBadge() {
     if (!this.statusEl) return;
     const label = this.statusEl.querySelector('.label');
     if (this.activeIndex !== null) {
       this.statusEl.classList.remove('disconnected');
       this.statusEl.classList.add('connected');
-      const shortName = this.connectedName.split('(')[0].trim().slice(0, 18) || '手柄已连接';
-      if (label) label.textContent = `已连接: ${shortName}`;
+      const shortName = this.connectedName.split('(')[0].trim().slice(0, 14) || '手柄已连接';
+      if (label) label.textContent = shortName;
     } else {
       this.statusEl.classList.remove('connected');
       this.statusEl.classList.add('disconnected');
-      if (label) label.textContent = '未连接手柄 (可用键盘)';
+      if (label) label.textContent = '未连接手柄';
     }
   }
 
@@ -83,8 +95,10 @@ export class GamepadManager {
     const curr = gp.buttons.map((b) => Boolean(b && (b.pressed || b.value > 0.5)));
     const edge = (idx) => Boolean(curr[idx] && !prev[idx]);
 
-    // Drop: A(0), B(1), RB(5), RT(7)
-    this.justPressed.drop = edge(0) || edge(1) || edge(5) || edge(7);
+    // Confirm: A(0), RB(5), RT(7) | Cancel: B(1) | Drop: any of those
+    this.justPressed.confirm = edge(0) || edge(5) || edge(7);
+    this.justPressed.cancel = edge(1);
+    this.justPressed.drop = this.justPressed.confirm || this.justPressed.cancel;
     this.justPressed.pause = edge(9);
     this.justPressed.mute = edge(3);
     this.justPressed.restart = edge(8);
@@ -95,13 +109,15 @@ export class GamepadManager {
     let left = edge(14);
     let right = edge(15);
 
-    // Left stick
+    // Left stick with soft deadzone & smooth analog curve
     const axX = gp.axes[0] || 0;
     const axY = gp.axes[1] || 0;
-    const deadzone = 0.25;
+    const deadzone = 0.22;
 
     if (Math.abs(axX) > deadzone) {
-      this.moveX = axX;
+      const sign = Math.sign(axX);
+      const norm = (Math.abs(axX) - deadzone) / (1 - deadzone);
+      this.moveX = sign * Math.min(1, norm);
     } else if (curr[14]) {
       this.moveX = -1;
     } else if (curr[15]) {
@@ -119,6 +135,19 @@ export class GamepadManager {
     this.justPressed.down = down;
     this.justPressed.left = left;
     this.justPressed.right = right;
+
+    if (
+      this.justPressed.drop ||
+      this.justPressed.pause ||
+      this.justPressed.mute ||
+      this.justPressed.restart ||
+      up ||
+      down ||
+      left ||
+      right
+    ) {
+      this._pulseBadge();
+    }
 
     this.prevAxesDir = { x: dirX, y: dirY };
     this.prevButtons.set(gp.index, curr);
